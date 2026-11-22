@@ -17,15 +17,20 @@
   var SOURCE_HOSTS = new Set(['www.gov.br', 'gov.br', 'www.bcb.gov.br', 'bcb.gov.br', 'cartilha.cert.br', 'www.cert.br', 'cert.br']);
   var STOP_WORDS = new Set(('a ao aos as com como da das de do dos e em entre essa esse esta este eu me meu minha minhas meus na nas no nos o os ou para pelo pela pelos pelas por qual quais que quem se sem seu sua seus suas sobre tem ter um uma uns umas voce voces aqui site portal projeto qg renda quero queria preciso duvida duvidas favor pode posso fazer saber gostaria sao ser ja onde quando isso dessa desse essa esse').split(' '));
   var GUIDE_TOPICS = {
-    'guia-seguranca': /\b(seguranc\w*|senha\w*|golpe\w*|phishing|backup\w*|fraude\w*|2fa|duas etapas|link suspeito|atualizar aplicativos)\b/,
-    'guia-planejamento': /\b(orcament\w*|financ\w*|despesa\w*|receitas|gasto\w*|economiz\w*|planej\w*|metas|organizar (o |meu |seu )?dinheiro|organizo (o |meu )?dinheiro)\b/,
-    'guia-missoes': /\b(comunidade|bairro|particip\w*|sugest\w*|reclam\w*|denunci\w*|manifest\w*|protocolo|fala[ .]*br|falabr|proposta\w*)\b/,
-    'guia-fontes': /\b(servico\w*|documentacao|canal oficial|canais oficiais|fontes oficiais)\b/,
-    'guia-acessibilidade': /\b(acessibil\w*|contraste|zoom|texto maior|leitura|teclado|tab|tamanho (do |da )?(texto|letra)|aumentar (o |a )?(texto|letra))\b/
+    'guia-seguranca': /\b(seguranc\w*|senha\w*|golpe\w*|phishing|backup\w*|fraude\w*|2fa|duas etapas|link suspeito|atualizar aplicativos|conta (foi )?(invadida|hackeada)|recuperar (a |minha )?conta|fui enganad\w*)\b/,
+    'guia-planejamento': /\b(orcament\w*|financ\w*|despesa\w*|receitas|gasto\w*|economiz\w*|planej\w*|metas|contas (do mes|mensais)|fim do mes|sobrar dinheiro|dinheiro acaba|controlar (o |meu )?dinheiro|organizar (o |meu |seu )?dinheiro|organizo (o |meu )?dinheiro)\b/,
+    'guia-missoes': /\b(comunidade|bairro|particip\w*|sugest\w*|reclam\w*|denunci\w*|manifest\w*|protocolo|fala[ .]*br|falabr|proposta\w*|buraco na rua|iluminacao publica)\b/,
+    'guia-fontes': /\b(servico\w*|documentacao|canal oficial|canais oficiais|fontes oficiais|atendimento publico)\b/,
+    'guia-acessibilidade': /\b(acessibil\w*|contraste|zoom|texto maior|leitura|teclado|tab|letra pequena|dificuldade para ler|nao consigo enxergar|navegar sem mouse|tamanho (do |da )?(texto|letra)|aumentar (o |a )?(texto|letra))\b/
   };
 
   function normalize(value) {
     return String(value == null ? '' : value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+
+  function queryText(value) {
+    var corrections = { orcamneto: 'orcamento', orsamento: 'orcamento', finansas: 'financas', seguransa: 'seguranca', acessibiliade: 'acessibilidade', acessiblidade: 'acessibilidade', reclamassao: 'reclamacao', pesquiza: 'pesquisa' };
+    return normalize(value).replace(/\b[a-z]+\b/g, function (word) { return corrections[word] || word; });
   }
 
   function words(value) {
@@ -123,7 +128,7 @@
     var paragraphs = [cleanText(guide.intro)];
     if (guide.liveInfo) paragraphs.push(cleanText(guide.liveInfo, 700));
     return {
-      kind: 'guide', title: cleanText(guide.title), paragraphs: paragraphs.filter(Boolean),
+      kind: 'guide', guideId: guide.id, title: cleanText(guide.title), paragraphs: paragraphs.filter(Boolean),
       steps: (guide.steps || []).slice(0, 6).map(function (step) { return cleanText(step); }),
       links: sanitizeLinks((guide.links || []).concat([{ href: '#' + guide.id, label: 'Ver o guia no portal' }]))
     };
@@ -141,7 +146,7 @@
 
   function selectAnswer(value, knowledge) {
     knowledge = knowledge || {};
-    var query = normalize(String(value == null ? '' : value).slice(0, 300));
+    var query = queryText(String(value == null ? '' : value).slice(0, 300));
     if (!query) return fallbackAnswer(true);
 
     var affiliation = /\b(governo|governamental\w*|gov[ .]*br|oficial|orgao publico|receita federal)\b/.test(query);
@@ -179,17 +184,14 @@
       return faqAnswer(findFaq(knowledge, /atualizado automaticamente/), 'Atualização automática das fontes', 'O sistema confere os links e renova os títulos, resumos disponíveis e datas de verificação das fontes. Os passos escritos pelo QG RENDA mantêm a data de revisão editorial indicada em cada guia.', [{ href: '#automacao', label: 'Ver o acompanhamento das fontes' }]);
     }
     if (/\b(atendiment\w*|assistente|suporte|respost\w*|chatbot|robo|ia|inteligencia artificial)\b/.test(query) && (automatic || /\b(como funciona|como responde|quem responde|ia|inteligencia artificial|openai|privacidade|humano|pessoa)\b/.test(query))) {
-      return faqAnswer(findFaq(knowledge, /como funciona.*(atendimento|suporte)|suporte.*ia/), 'Como funciona o atendimento automático', 'O suporte local consulta os guias e perguntas do portal neste navegador. O modo IA é opcional quando disponível: ao ativá-lo, perguntas gerais e um histórico curto são enviados à OpenAI para gerar respostas. Dúvidas sobre identificação, pagamentos, documentos e contato continuam locais.', [{ href: '#assistente', label: 'Consultar o assistente do portal' }]);
+      return faqAnswer(findFaq(knowledge, /como funciona.*(atendimento|suporte)|suporte.*ia/), 'Como funciona o atendimento automático', 'O atendimento gratuito consulta os guias e perguntas do portal neste navegador, sem enviar sua pergunta a uma IA externa. Pode conduzir um guia passo a passo e corrigir dificuldades conhecidas na busca e na leitura. Usa os conteúdos publicados e não gera respostas livres sobre outros assuntos.', [{ href: '#assistente', label: 'Consultar o assistente do portal' }]);
     }
 
     var guides = knowledge.guides || [];
     var topicIds = ['guia-acessibilidade', 'guia-seguranca', 'guia-planejamento', 'guia-missoes', 'guia-fontes'];
-    for (var i = 0; i < topicIds.length; i++) {
-      if (GUIDE_TOPICS[topicIds[i]].test(query)) {
-        var matchedGuide = guides.find(function (guide) { return guide.id === topicIds[i]; });
-        if (matchedGuide) return guideAnswer(matchedGuide);
-      }
-    }
+    var matchedGuides = topicIds.filter(function (id) { return GUIDE_TOPICS[id].test(query); }).map(function (id) { return guides.find(function (guide) { return guide.id === id; }); }).filter(Boolean);
+    if (matchedGuides.length > 1) return topicChoice(knowledge, 'Sua pergunta menciona mais de um tema. Qual guia você quer seguir primeiro?', matchedGuides);
+    if (matchedGuides.length) return guideAnswer(matchedGuides[0]);
 
     if (/\b(o que e|como funciona|como (usar|uso|utilizar)|quais (recursos|guias)|sobre o qg|finalidade|objetivo)\b/.test(query) || /^(ola|oi|bom dia|boa tarde|boa noite)[!?. ]*$/.test(query)) {
       var paragraphs = (knowledge.about || []).slice(0, 2).map(function (p) { return cleanText(p); });
@@ -210,7 +212,7 @@
   }
 
   function planSupportAction(value, state) {
-    var query = normalize(String(value == null ? '' : value).slice(0, 300));
+    var query = queryText(String(value == null ? '' : value).slice(0, 300));
     if (!query) return null;
     if (/\b(ainda preciso de ajuda|nao resolveu|nao funcionou|continua (o |com )?problema|continuo com problema)\b/.test(query) || (state && state.followup && /^(nao|ainda nao|continua)[.!? ]*$/.test(query))) return { type: 'handoff' };
     if (/\b(resolveu|funcionou|deu certo)\b/.test(query) || (state && state.followup && /^(sim|sim obrigado|obrigado|obrigada)[.!? ]*$/.test(query))) return { type: 'resolved' };
@@ -301,76 +303,91 @@
     return words(name || '').filter(function (word) { return word.length > 3; }).some(function (word) { return new RegExp('\\b' + word + '\\b').test(query); });
   }
 
-  function isRestrictedLocal(value) {
-    var query = normalize(value);
-    return /\b(governo|governamental\w*|gov[ .]*br|receita federal|orgao\w*|oficial|reconhecimento|parceria|aprovad\w*|vincul\w*|representa|credenciado|credenciamento|afiliacao|cpf|restituic\w*|imposto\w*|irpf|declaracao|pix|saque\w*|sacar|carteira|premio\w*|recompensa\w*|ganhar|ganho\w*|renda extra|receber dinheiro|pagam|paga|pagamento\w*|saldo|contato|e[ -]?mail|responsavel|david|identific\w*|document\w*|telefone|celular|endereco|nome completo|cadastro|cadastrar|login|criar (uma )?conta|dados bancarios|contraste|texto maior|tamanho (do |da )?(texto|letra)|suporte|atendimento|assistente|ia|inteligencia artificial|openai|privacidade)\b/.test(query);
+  function topicChoice(knowledge, message, guides) {
+    guides = guides || knowledge.guides || [];
+    return {
+      kind: 'choices', title: 'Escolha um tema para continuar',
+      paragraphs: [message || 'Posso conduzir você por um dos guias publicados, um passo por vez. Qual tema você quer consultar?'],
+      steps: [], links: [{ href: '#orientacoes', label: 'Ver todos os guias' }],
+      followUps: guides.slice(0, 5).map(function (guide) { return { label: cleanText(guide.title, 100), question: 'Consultar o guia: ' + cleanText(guide.title, 150) }; })
+    };
   }
 
-  function buildAIHistory(history, knowledge) {
-    return (Array.isArray(history) ? history : []).filter(function (entry) {
-      return entry && (entry.role === 'user' || entry.role === 'assistant') && typeof entry.content === 'string' && (!entry.mode || entry.mode === 'ai') && !containsPersonalData(entry.content, knowledge) && !isRestrictedLocal(entry.content);
-    }).map(function (entry) { return { role: entry.role, content: cleanText(entry.content, 300) }; }).filter(function (entry) { return Boolean(entry.content); }).slice(-4);
+  function currentGuide(knowledge, session) {
+    if (!session || typeof session.guideId !== 'string') return null;
+    var guide = (knowledge.guides || []).find(function (entry) { return entry.id === session.guideId; });
+    return guide && Array.isArray(guide.steps) && guide.steps.length ? guide : null;
   }
 
-  function shouldUseAI(value, options) {
-    options = options || {};
-    return options.aiEnabled === true && options.aiAvailable === true && Boolean(cleanText(value, 300)) && !options.plan && !planSupportAction(value) && !containsPersonalData(value, options.knowledge) && !isRestrictedLocal(value);
-  }
-
-  function prohibitedAIClaim(value) {
-    var text = normalize(value);
-    var subject = '(?:qg\\s*renda|este (?:site|portal)|nosso (?:site|portal)|somos|sou)';
-    var declarations = [
-      new RegExp('\\b' + subject + '\\s+(?:(?:e|eh|um|uma|o|a|site|portal)\\s+){0,4}(?:orgao publico|governamental\\w*|oficial(?: do governo)?|do governo|parte do governo|representantes? do governo|parceir\\w* do governo|(?:da )?receita federal|(?:do )?gov[ .]*br)\\b', 'g'),
-      new RegExp('\\b' + subject + '\\s+(?:representa (?:o governo|a receita federal|o gov[ .]*br)|integra (?:o governo|a receita federal|o gov[ .]*br)|pertence (?:ao governo|a receita federal|ao gov[ .]*br)|oferece pix|paga|pagamos|processa pagamentos|gera saldo|permite saque|ganha dinheiro)\\b', 'g'),
-      new RegExp('\\b' + subject + '\\s+(?:(?:e|eh|foi|esta|um|uma|o|a)\\s+){0,4}(?:aprovad\\w*|credenciad\\w*|autorizad\\w*|reconhecid\\w*)\\b', 'g')
-    ];
-    return declarations.some(function (expression) {
-      var match;
-      while ((match = expression.exec(text))) {
-        if (!/\b(?:nao|nunca|jamais)\s+$/.test(text.slice(Math.max(0, match.index - 12), match.index))) return true;
-      }
-      return false;
-    });
-  }
-
-  async function requestAIResponse(message, history, fetchImpl, options) {
-    options = options || {};
-    if (typeof fetchImpl !== 'function') throw new Error('ai_unavailable');
-    var controller = new AbortController();
-    var abort = function () { controller.abort(); };
-    if (options.signal) {
-      if (options.signal.aborted) controller.abort();
-      else options.signal.addEventListener('abort', abort, { once: true });
+  function guidedAnswer(guide, stepIndex, action) {
+    var steps = guide.steps.slice(0, 6).map(function (step) { return cleanText(step); });
+    var index = Math.min(Math.max(Number.isInteger(stepIndex) ? stepIndex : 0, 0), steps.length - 1);
+    var answer = guideAnswer(guide);
+    answer.kind = 'guided';
+    answer.title = cleanText(guide.title) + ' — passo ' + (index + 1) + ' de ' + steps.length;
+    answer.stepNumber = index + 1;
+    answer.steps = [steps[index]];
+    if (action === 'explain') {
+      answer.title = 'Vamos rever o passo ' + (index + 1) + ' — ' + cleanText(guide.title);
+      answer.paragraphs.unshift('Vamos ler este passo em partes, usando o texto publicado no guia.');
+      answer.steps = steps[index].split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý])|;\s+/).filter(Boolean).slice(0, 6);
+      answer.stepNumber = 1;
     }
-    var timer = setTimeout(abort, options.timeoutMs || 25000);
-    try {
-      var response = await fetchImpl('/api/support/respond', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ message: cleanText(message, 300), history: buildAIHistory(history, options.knowledge) }), signal: controller.signal });
-      if (!response || !response.ok) throw new Error('ai_failed');
-      var data = await response.json();
-      if (!data || data.mode !== 'ai') return { mode: 'local', reason: 'ai_fallback' };
-      if (typeof data.reply !== 'string' || !data.reply.trim() || !Array.isArray(data.links) || prohibitedAIClaim(data.reply)) throw new Error('ai_invalid');
-      return { mode: 'ai', reply: data.reply.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 5000), links: sanitizeLinks(data.links).filter(function (link) { return !link.href.startsWith('mailto:'); }) };
-    } finally {
-      clearTimeout(timer);
-      if (options.signal) options.signal.removeEventListener('abort', abort);
+    if (action === 'summary') {
+      answer.title = 'Visão geral — ' + cleanText(guide.title);
+      answer.steps = steps;
+      answer.stepNumber = 1;
     }
+    if (action === 'end') answer.paragraphs.unshift('Este é o último passo publicado neste guia. Você pode rever o conteúdo ou escolher outro tema.');
+    if (action === 'first') answer.paragraphs.unshift('Você está no primeiro passo deste guia.');
+    answer.followUps = [];
+    if (index > 0) answer.followUps.push({ label: 'Passo anterior', question: 'Voltar um passo' });
+    if (index < steps.length - 1) answer.followUps.push({ label: 'Próximo passo', question: 'Próximo passo' });
+    answer.followUps.push({ label: 'Explique este passo', question: 'Explique melhor' });
+    if (action !== 'summary') answer.followUps.push({ label: 'Ver resumo', question: 'Resumir o guia' });
+    answer.followUps.push({ label: 'Recomeçar o guia', question: 'Recomeçar este guia' });
+    answer.followUps.push({ label: 'Escolher outro tema', question: 'Outro assunto' });
+    return { answer: answer, session: { guideId: guide.id, stepIndex: index } };
   }
+
+  function conversationReply(value, knowledge, session) {
+    knowledge = knowledge || {};
+    var query = queryText(cleanText(value, 300));
+    var guide = currentGuide(knowledge, session);
+    if (/^(reiniciar (a )?conversa|limpar (a )?conversa|comecar de novo|recomecar|novo assunto|outro assunto|escolher outro tema)[.!? ]*$/.test(query)) {
+      return { answer: topicChoice(knowledge, 'A orientação anterior foi encerrada. Escolha um tema para começar.'), session: null };
+    }
+    var action = null;
+    if (/^(e depois|depois|proxim[oa]( passo| etapa)?|prossiga|avancar|avance|continuar|continue|sim)[.!? ]*$/.test(query)) action = 'next';
+    else if (/^(voltar( um passo)?|volte( um passo)?|anterior|passo anterior|etapa anterior)[.!? ]*$/.test(query)) action = 'back';
+    else if (/^(recomecar (este |o )?guia|reiniciar (este |o )?guia|primeiro passo|voltar ao inicio)[.!? ]*$/.test(query)) action = 'restart';
+    else if (/^(explique( melhor| este passo)?|nao entendi|repita( este passo)?|repetir( este passo)?)[.!? ]*$/.test(query)) action = 'explain';
+    else if (/^(resuma|resumir( o guia)?|resumo( do guia)?|ver resumo)[.!? ]*$/.test(query)) action = 'summary';
+    if (action) {
+      if (!guide) return { answer: topicChoice(knowledge, 'Para continuar passo a passo, primeiro escolha um dos temas abaixo.'), session: null };
+      var maximum = Math.min(guide.steps.length, 6) - 1;
+      var index = Math.min(Math.max(Number.isInteger(session.stepIndex) ? session.stepIndex : 0, 0), maximum);
+      if (action === 'next') return guidedAnswer(guide, Math.min(index + 1, maximum), index === maximum ? 'end' : 'next');
+      if (action === 'back') return guidedAnswer(guide, Math.max(index - 1, 0), index === 0 ? 'first' : 'back');
+      return guidedAnswer(guide, action === 'restart' ? 0 : index, action);
+    }
+    var selected = selectAnswer(query, knowledge);
+    if (selected.kind === 'guide') {
+      guide = (knowledge.guides || []).find(function (entry) { return entry.id === selected.guideId; });
+      if (guide && Array.isArray(guide.steps) && guide.steps.length) return guidedAnswer(guide, 0, 'start');
+    }
+    if (selected.kind === 'fallback') {
+      selected.followUps = topicChoice(knowledge).followUps;
+    }
+    return { answer: selected, session: null };
+  }
+
+  function shouldUseAI() { return false; }
 
   async function respond(value, knowledge, options) {
     options = options || {};
-    var question = cleanText(value, 300);
-    var history = buildAIHistory(options.history, knowledge);
-    var local = options.localAnswer || selectAnswer(question, knowledge);
-    if (containsPersonalData(question, knowledge) && !options.plan && !isRestrictedLocal(question)) local = { kind: 'support', title: 'Vamos manter esses dados no suporte local', paragraphs: ['Sua pergunta contém dados de identificação ou contato. Descreva a dificuldade sem esses dados para continuar a orientação.'], steps: [], links: [{ href: '#contato', label: 'Contato do projeto' }] };
-    if (!shouldUseAI(question, { aiEnabled: options.aiEnabled, aiAvailable: options.aiAvailable, knowledge: knowledge, plan: options.plan })) return { answer: local, mode: 'local', history: history, reason: 'local' };
-    try {
-      var remote = await requestAIResponse(question, history, options.fetchImpl, { signal: options.signal, knowledge: knowledge, timeoutMs: options.timeoutMs });
-      if (remote.mode !== 'ai') return { answer: local, mode: 'local', history: history, reason: remote.reason };
-      return { answer: { kind: 'ai', title: 'Resposta por IA', paragraphs: remote.reply.split(/\n\s*\n/).filter(Boolean), steps: [], links: remote.links }, mode: 'ai', history: buildAIHistory(history.concat([{ role: 'user', content: question }, { role: 'assistant', content: remote.reply }]), knowledge), reason: 'ai' };
-    } catch (_) {
-      return { answer: local, mode: 'local', history: history, reason: 'ai_failed' };
-    }
+    var result = options.localAnswer ? { answer: options.localAnswer, session: null } : conversationReply(value, knowledge, options.session);
+    return { answer: result.answer, session: result.session, mode: 'local', history: [], reason: 'local' };
   }
 
   function mount(doc) {
@@ -381,42 +398,11 @@
     if (!input || !send || !messages || !status || messages.dataset.assistantMounted === 'true') return false;
     messages.dataset.assistantMounted = 'true';
     var view = doc.defaultView;
-    var fetchImpl = view && typeof view.fetch === 'function' ? view.fetch.bind(view) : null;
-    var aiOption = doc.getElementById('assistant-ai-option');
-    var aiMode = doc.getElementById('assistant-ai-mode');
     var modeStatus = doc.getElementById('assistant-mode-status');
     var privacy = doc.getElementById('assistant-privacy-note');
-    var aiAvailable = false, history = [], busy = false, followup = false, pending = null;
-    if (aiMode) { aiMode.checked = false; aiMode.disabled = true; }
-    if (aiOption) aiOption.hidden = true;
-
-    function updateMode() {
-      var enabled = aiAvailable && aiMode && aiMode.checked;
-      if (modeStatus) modeStatus.textContent = enabled ? 'Modo IA ativado para perguntas gerais do portal.' : 'Suporte local disponível.';
-      if (privacy) privacy.textContent = enabled ? 'Com a IA ativada, perguntas gerais e um histórico curto são enviados ao serviço de IA da OpenAI. Identificação, pagamentos, documentos, contato e correções locais continuam no suporte local.' : 'O suporte local processa as perguntas neste navegador, sem enviá-las a um serviço de IA.';
-    }
-
-    if (aiMode) aiMode.addEventListener('change', function () {
-      if (!aiAvailable) aiMode.checked = false;
-      if (!aiMode.checked) { history = []; if (pending) pending.abort(); }
-      updateMode();
-    });
-    updateMode();
-    if (aiMode && fetchImpl) {
-      (async function () {
-        var controller = new AbortController();
-        var timer = setTimeout(function () { controller.abort(); }, 7000);
-        try {
-          var response = await fetchImpl('/api/support/config', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: controller.signal });
-          var config = response && response.ok ? await response.json() : null;
-          aiAvailable = Boolean(config && config.ai_available === true);
-        } catch (_) { aiAvailable = false; }
-        finally { clearTimeout(timer); }
-        aiMode.disabled = !aiAvailable;
-        if (aiOption) aiOption.hidden = !aiAvailable;
-        updateMode();
-      })();
-    }
+    var session = null, busy = false, supportFollowup = false;
+    if (modeStatus) modeStatus.textContent = 'Atendimento gratuito no navegador.';
+    if (privacy) privacy.textContent = 'O atendimento consulta os conteúdos do portal neste navegador. Sua pergunta não é enviada a uma IA externa. A orientação guarda apenas o tema e o passo atual enquanto esta página está aberta.';
 
     function addText(parent, tag, text) {
       var node = doc.createElement(tag); node.textContent = text; parent.appendChild(node); return node;
@@ -427,12 +413,16 @@
         if (messages.firstElementChild && messages.firstElementChild.classList.contains('assistant-answer')) messages.removeChild(messages.firstElementChild);
       }
     }
-    function renderAnswer(answer, mode) {
+    function renderAnswer(answer) {
       var node = doc.createElement('div'); node.className = 'assistant-message assistant-answer';
       addText(node, 'h3', answer.title);
-      addText(node, 'small', mode === 'ai' ? 'Resposta por IA' : 'Suporte local');
+      addText(node, 'small', 'Atendimento automático gratuito');
       (answer.paragraphs || []).forEach(function (paragraph) { addText(node, 'p', paragraph); });
-      if (answer.steps && answer.steps.length) { var list = doc.createElement('ol'); answer.steps.forEach(function (step) { addText(list, 'li', step); }); node.appendChild(list); }
+      if (answer.steps && answer.steps.length) {
+        var list = doc.createElement('ol');
+        if (Number.isInteger(answer.stepNumber) && answer.stepNumber > 0) list.start = answer.stepNumber;
+        answer.steps.forEach(function (step) { addText(list, 'li', step); }); node.appendChild(list);
+      }
       if (answer.links && answer.links.length) {
         var links = doc.createElement('div'); links.className = 'guide-actions';
         sanitizeLinks(answer.links).forEach(function (link) {
@@ -447,24 +437,23 @@
       }
       messages.appendChild(node); trimMessages(); messages.scrollTop = messages.scrollHeight;
     }
-    async function submit(value) {
-      if (busy) { status.textContent = 'Aguarde a resposta em andamento.'; return; }
+    function submit(value) {
+      if (busy) return;
       var question = cleanText(value, 300);
       if (!question) { status.textContent = 'Escreva uma dúvida antes de consultar.'; input.focus(); return; }
       busy = true; send.disabled = true; input.value = '';
+      messages.querySelectorAll('.assistant-followup').forEach(function (button) { button.disabled = true; });
       var queryNode = doc.createElement('div'); queryNode.className = 'assistant-message assistant-question'; addText(queryNode, 'strong', 'Sua pergunta'); addText(queryNode, 'p', question); messages.appendChild(queryNode); trimMessages();
-      var knowledge = buildKnowledge(doc), plan = planSupportAction(question, { followup: followup });
-      var local = plan ? applySupportAction(plan, doc, view && view.QGRendaAutomation) : selectAnswer(question, knowledge);
-      followup = Boolean(local && local.followUps && local.followUps.length);
-      pending = new AbortController();
-      status.textContent = shouldUseAI(question, { aiEnabled: Boolean(aiMode && aiMode.checked), aiAvailable: aiAvailable, plan: plan, knowledge: knowledge }) ? 'Consultando a IA...' : 'Conferindo as orientações locais...';
       try {
-        var result = await respond(question, knowledge, { localAnswer: local, plan: plan, aiEnabled: Boolean(aiMode && aiMode.checked), aiAvailable: aiAvailable, history: history, fetchImpl: fetchImpl, signal: pending.signal });
-        if ((!aiMode || !aiMode.checked || !aiAvailable) && (result.mode === 'ai' || pending.signal.aborted)) result = { answer: local, mode: 'local', history: [], reason: 'local' };
-        history = result.history;
-        renderAnswer(result.answer, result.mode);
-        status.textContent = result.reason === 'ai_failed' || result.reason === 'ai_fallback' ? 'A IA não respondeu agora. Usei as orientações locais do portal.' : result.mode === 'ai' ? 'Resposta por IA. Confira as referências indicadas.' : result.answer.kind === 'fallback' ? 'Não encontrei uma resposta específica. Consulte os temas ou o contato do projeto.' : 'Orientação concluída no suporte local.';
-      } finally { pending = null; busy = false; send.disabled = false; input.focus(); }
+        var knowledge = buildKnowledge(doc), plan = planSupportAction(question, { followup: supportFollowup });
+        var result;
+        if (plan) { result = { answer: applySupportAction(plan, doc, view && view.QGRendaAutomation), session: null }; }
+        else result = conversationReply(question, knowledge, session);
+        session = result.session;
+        supportFollowup = result.answer.kind === 'support' && Boolean(result.answer.followUps && result.answer.followUps.length);
+        renderAnswer(result.answer);
+        status.textContent = result.answer.kind === 'fallback' ? 'Escolha um dos temas publicados ou fale com o contato do projeto.' : result.answer.kind === 'guided' ? 'Use os botões ou escreva próximo passo, voltar, resumir ou explique melhor.' : 'Orientação concluída no atendimento gratuito.';
+      } finally { busy = false; send.disabled = false; input.focus(); }
     }
     send.addEventListener('click', function () { submit(input.value); });
     input.addEventListener('keydown', function (event) { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); submit(input.value); } });
@@ -472,5 +461,5 @@
     return true;
   }
 
-  return { normalize: normalize, safeLinkHref: safeLinkHref, buildKnowledge: buildKnowledge, selectAnswer: selectAnswer, planSupportAction: planSupportAction, applySupportAction: applySupportAction, containsPersonalData: containsPersonalData, isRestrictedLocal: isRestrictedLocal, buildAIHistory: buildAIHistory, shouldUseAI: shouldUseAI, requestAIResponse: requestAIResponse, respond: respond, mount: mount };
+  return { normalize: normalize, safeLinkHref: safeLinkHref, buildKnowledge: buildKnowledge, selectAnswer: selectAnswer, planSupportAction: planSupportAction, applySupportAction: applySupportAction, containsPersonalData: containsPersonalData, conversationReply: conversationReply, shouldUseAI: shouldUseAI, respond: respond, mount: mount };
 });

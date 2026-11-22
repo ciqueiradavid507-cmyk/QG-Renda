@@ -336,7 +336,7 @@ class AISupport:
         selected = selected.strip() or DEFAULT_MODEL if isinstance(selected, str) else None
         self.model = selected if isinstance(selected, str) and re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", selected) else None
         try:
-            daily_limit = int(os.getenv("QG_AI_DAILY_LIMIT", "100"))
+            daily_limit = int(os.getenv("QG_AI_DAILY_LIMIT", "0"))
         except ValueError:
             daily_limit = 0
         self.limiter = limiter or UsageLimiter(daily_limit=daily_limit, clock=clock)
