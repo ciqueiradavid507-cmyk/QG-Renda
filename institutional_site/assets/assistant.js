@@ -220,7 +220,8 @@
     var text = /\b(texto maior|fonte|letra\w*|tamanho (do |da )?(texto|letra)|texto (normal|menor))\b/.test(query);
     var contrast = /\b(contraste)\b/.test(query);
     var request = /\b(ativ\w*|desativ\w*|lig\w*|deslig\w*|aument\w*|diminu\w*|reduz\w*|remov\w*|tire|tirar|coloque|deixe|quero|preciso|volte|voltar|restaur\w*|normal|nao consigo ler|dificil de ler)\b/.test(query);
-    if ((text || contrast) && request && !/^(como|onde|qual|o que)\b/.test(query) && !/\bnao (quero )?(ativ\w*|desativ\w*|lig\w*|deslig\w*|remov\w*|aument\w*)\b/.test(query)) {
+    var negatedReading = /\b(?:nao|nunca|jamais)\s+(?:(?:quero|queria|desejo|preciso)\s+)?(?:que\s+)?(?:voce\s+)?(?:ativ\w*|desativ\w*|lig\w*|deslig\w*|aument\w*|diminu\w*|reduz\w*|remov\w*|tire|tirar|coloque|colocar|deixe|deixar|restaur\w*|volte|voltar)\b/.test(query);
+    if ((text || contrast) && request && !/^(como|onde|qual|o que)\b/.test(query) && !negatedReading) {
       if (text && contrast && /\b(ative|ativar|ligue|ligar|aumente|aumentar)\b/.test(query) && /\b(desative|desativar|desligue|desligar|reduza|reduzir|diminuir|diminua|remova|remover)\b/.test(query)) return { type: 'reading-clarify' };
       var off = /\b(desativ\w*|deslig\w*|diminu\w*|reduz\w*|remov\w*|tire|tirar|volte|voltar|restaur\w*|normal)\b/.test(query) || /\bnao quero\b/.test(query);
       var settings = [];
@@ -245,8 +246,25 @@
     var data = snapshot && (snapshot.snapshot || snapshot);
     var sources = data && Array.isArray(data.sources) ? data.sources.slice(0, 20).filter(function (source) { return source && safeLinkHref(source.url) && String(source.url).startsWith('https://'); }) : [];
     if (!sources.length) return supportAnswer('Ainda não há uma verificação disponível', ['O acompanhamento das fontes ainda não forneceu dados para esta página. Os links originais continuam nos guias.', 'Consulte o acompanhamento das fontes ou tente o canal oficial diretamente. Isso ajuda a acessar o que você precisa?'], [{ href: '#automacao', label: 'Ver acompanhamento das fontes' }, { href: '#canais-oficiais', label: 'Abrir canais oficiais' }], false);
-    var terms = words(plan.query).filter(function (word) { return !/^(link|links|fonte|fontes|pagina|paginas|funciona|funcionam|abre|abrem|erro|problema|problemas|quebrado|quebrados|verificar|indisponivel)$/.test(word); });
-    var targeted = sources.filter(function (source) { var corpus = normalize(source.id + ' ' + source.name + ' ' + source.url); return terms.some(function (term) { return corpus.includes(term); }); });
+    var queryURLs = (String(plan.query).match(/https?:\/\/[^\s<>"']+/gi) || []).map(function (value) {
+      try { return new URL(value.replace(/[).,;!?]+$/, '')); } catch (_) { return null; }
+    }).filter(Boolean);
+    var matchedURLs = sources.map(function (source) {
+      var known = new URL(source.url), knownPath = normalize(known.pathname).replace(/\/$/, '') || '/';
+      var matches = queryURLs.some(function (input) {
+        var inputPath = input.pathname.replace(/\/$/, '') || '/';
+        return input.hostname === known.hostname && input.port === known.port &&
+          (inputPath === knownPath || (knownPath !== '/' && inputPath.startsWith(knownPath + '/')));
+      });
+      return { source: source, specificity: matches ? knownPath.length : 0 };
+    });
+    var maximum = Math.max.apply(null, matchedURLs.map(function (match) { return match.specificity; }));
+    var terms = words(plan.query).filter(function (word) { return !/^(link|links|fonte|fontes|pagina|paginas|site|portal|nao|http|https|www|gov|br|pt|funciona|funcionam|abre|abrem|erro|problema|problemas|quebrado|quebrados|verificar|indisponivel)$/.test(word); });
+    var targeted = maximum > 0 ? matchedURLs.filter(function (match) { return match.specificity === maximum; }).map(function (match) { return match.source; }) : sources.filter(function (source) {
+      var corpus = normalize(source.id + ' ' + source.name + ' ' + source.url);
+      return terms.some(function (term) { return corpus.includes(term); });
+    });
+    if (!targeted.length && /\bgov[ .]*br\b/.test(plan.query)) targeted = sources.filter(function (source) { return source.id === 'govbr'; });
     var selected = targeted.length ? targeted : sources.filter(function (source) { return source.status === 'unavailable'; });
     if (!selected.length) selected = sources.slice(0, 2);
     var paragraphs = selected.slice(0, 3).map(function (source) {

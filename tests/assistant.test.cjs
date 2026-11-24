@@ -211,6 +211,26 @@ test('suporte reconhece acompanhamento e não afirma correção quando o control
   assert.ok(result.links.some(link => link.href === '#contato'));
 });
 
+test('pedidos negados não alteram texto ou contraste e pedidos de ajuda para ler continuam válidos', () => {
+  for (const question of ['Não reduza o contraste', 'Não quero diminuir texto maior',
+    'Não quero que você diminua a letra', 'Nunca restaure o texto normal', 'Jamais volte o texto ao normal',
+    'Não tire o contraste', 'Não remova o texto maior', 'Não quero desligar o contraste',
+    'Não quero aumentar o texto maior', 'Não coloque texto maior', 'Não deixe o texto normal',
+    'Não ligue novamente o contraste', 'Não desligue de novo o contraste', 'Não quero que você reduza o contraste']) {
+    const controls = fakeControls({ large: true, contrast: true });
+    const plan = planSupportAction(question);
+    assert.equal(plan, null, question);
+    assert.equal(applySupportAction(plan, controls.doc), null);
+    assert.equal(controls.classes.has('large'), true);
+    assert.equal(controls.classes.has('high-contrast'), true);
+    assert.equal(controls.state.largeClicks + controls.state.contrastClicks, 0);
+  }
+  for (const question of ['Não consigo ler, aumente a letra']) {
+    assert.deepEqual(planSupportAction(question).settings, [{ control: 'large', enabled: true }], question);
+  }
+  assert.deepEqual(planSupportAction('Não quero texto maior').settings, [{ control: 'large', enabled: false }]);
+});
+
 test('diagnóstico de links usa só o snapshot e não confunde falha de verificação com conserto externo', () => {
   const result = applySupportAction(planSupportAction('O link da Receita não abre'), null, {
     sources: [
@@ -225,6 +245,25 @@ test('diagnóstico de links usa só o snapshot e não confunde falha de verifica
   assert.equal(result.links.length, 2);
   const pending = applySupportAction(planSupportAction('Tem um link quebrado'), null, null);
   assert.match(pending.title, /não há uma verificação/);
+});
+
+test('diagnóstico identifica a fonte pedida sem confundir o domínio gov.br com suas subpáginas', () => {
+  const sources = require('../institutional_site/data/automation_sources.json').map(source => ({ ...source, status: 'ok' }));
+  for (const [question, id] of [
+    ['O site gov.br não abre', 'govbr'],
+    ['O link https://www.gov.br/ não abre', 'govbr'],
+    ['O link https://www.gov.br/receitafederal/pt-br não abre', 'receita'],
+    ['O site do Banco Central não abre', 'planejamento'],
+    ['O link da Fala.BR não abre', 'participacao']
+  ]) {
+    const result = applySupportAction(planSupportAction(question), null, { sources });
+    assert.deepEqual(result.links.filter(link => link.href.startsWith('https://')).map(link => link.href),
+      [sources.find(source => source.id === id).url], question);
+  }
+  sources.find(source => source.id === 'acessibilidade').status = 'unavailable';
+  const generic = applySupportAction(planSupportAction('Um link não abre'), null, { sources });
+  assert.deepEqual(generic.links.filter(link => link.href.startsWith('https://')).map(link => link.href),
+    [sources.find(source => source.id === 'acessibilidade').url]);
 });
 
 test('guia gratuito avança por etapas sem ultrapassar o conteúdo publicado', () => {
