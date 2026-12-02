@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "period": "2026-11",
+  "period": "2026-12",
   "timezone": "America/Belem",
-  "recorded_at": "2026-11-14T14:47:47.617357-03:00",
-  "checked_at": "2026-11-14T17:46:09.863468+00:00",
+  "recorded_at": "2026-12-01T23:16:03.819191-03:00",
+  "checked_at": "2026-12-02T02:16:03.776349+00:00",
   "summary": {
     "total": 7,
     "ok": 7,
@@ -16,49 +16,49 @@
       "url": "https://cartilha.cert.br/fasciculos/",
       "title": "Fascículos - Cartilha de Segurança para Internet",
       "status": "ok",
-      "last_success_at": "2026-11-14T17:46:07.765316+00:00"
+      "last_success_at": "2026-12-02T02:16:01.679439+00:00"
     },
     {
       "id": "planejamento",
       "url": "https://www.bcb.gov.br/content/cidadaniafinanceira/documentos_cidadania/Cuidando_do_seu_dinheiro_Gestao_de_Financas_Pessoais/caderno_cidadania_financeira.pdf",
       "title": "Banco Central — Educação Financeira",
       "status": "ok",
-      "last_success_at": "2026-11-14T17:46:07.865094+00:00"
+      "last_success_at": "2026-12-02T02:16:01.777731+00:00"
     },
     {
       "id": "participacao",
       "url": "https://www.gov.br/ouvidorias/pt-br/falabr",
       "title": "Fala.BR",
       "status": "ok",
-      "last_success_at": "2026-11-14T17:46:07.865994+00:00"
+      "last_success_at": "2026-12-02T02:16:01.778405+00:00"
     },
     {
       "id": "servicos",
       "url": "https://www.gov.br/pt-br/servicos",
       "title": "Serviços",
       "status": "ok",
-      "last_success_at": "2026-11-14T17:46:07.866682+00:00"
+      "last_success_at": "2026-12-02T02:16:01.778815+00:00"
     },
     {
       "id": "acessibilidade",
       "url": "https://www.gov.br/governodigital/pt-br/acessibilidade-e-usuario/acessibilidade-digital",
       "title": "Acessibilidade Digital — Governo Digital",
       "status": "ok",
-      "last_success_at": "2026-11-14T17:46:07.867425+00:00"
+      "last_success_at": "2026-12-02T02:16:01.779270+00:00"
     },
     {
       "id": "govbr",
       "url": "https://www.gov.br/",
       "title": "GOV.BR",
       "status": "ok",
-      "last_success_at": "2026-11-14T17:46:07.867998+00:00"
+      "last_success_at": "2026-12-02T02:16:01.779638+00:00"
     },
     {
       "id": "receita",
       "url": "https://www.gov.br/receitafederal/pt-br",
       "title": "Receita Federal — Receita Federal",
       "status": "ok",
-      "last_success_at": "2026-11-14T17:46:07.868500+00:00"
+      "last_success_at": "2026-12-02T02:16:01.779967+00:00"
     }
   ]
 }
